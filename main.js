@@ -68,6 +68,10 @@ function mcpScriptPath() {
     : path.join(__dirname, "mcp", "index.js");
 }
 
+// Tani mantigi MCP klasorunde durur (pakette extraResources ile gelir)
+const tarama = require(path.join(path.dirname(mcpScriptPath()), "lib", "tarama.cjs"));
+const yedekKurali = require(path.join(path.dirname(mcpScriptPath()), "lib", "yedek.cjs"));
+
 // --- IPC: baglanti testi ---------------------------------------------------
 
 ipcMain.handle("test-connection", async (_e, c) => {
@@ -160,14 +164,8 @@ const SCAN_Q = {
       'SOS_WORK_DISPATCHER','QDS_SHUTDOWN_QUEUE','WAIT_XTP_RECOVERY','PVS_PREALLOCATE',
       'HADR_FILESTREAM_IOMGR_IOCOMPLETION','AZURE_IMDS_VERSIONS','VDI_CLIENT_OTHER','PREEMPTIVE_HADR_LEASE_MECHANISM','STARTUP_DEPENDENCY_MANAGER','PWAIT_EXTENSIBILITY_CLEANUP_TASK','CHKPT')
     ORDER BY wait_time_ms DESC;`,
-  backup: `
-    SELECT TOP 1 d.name AS db,
-      DATEDIFF(HOUR, MAX(b.backup_finish_date), GETDATE()) AS saat
-    FROM sys.databases d
-    LEFT JOIN msdb.dbo.backupset b ON b.database_name = d.name AND b.type = 'D'
-    WHERE d.database_id > 4
-    GROUP BY d.name
-    ORDER BY MAX(b.backup_finish_date) ASC;`,
+  // Yedek sorgusu ve degerlendirme kurali MCP ile ORTAK (mcp/lib/yedek.cjs)
+  backup: yedekKurali.YEDEK_SORGUSU,
   disk: `
     SELECT TOP 1 vs.volume_mount_point AS disk,
       CONVERT(decimal(5,1), 100.0*vs.available_bytes/NULLIF(vs.total_bytes,0)) AS bos_yuzde
@@ -184,15 +182,9 @@ ipcMain.handle("quick-scan", async (_e, c) => {
   let pool;
   try {
     pool = await new sql.ConnectionPool(sqlConfig(c)).connect();
-    const one = async (q) => {
-      try { const r = await pool.request().query(q); return r.recordset && r.recordset[0] ? r.recordset[0] : null; }
-      catch (e) { return { _err: e.message }; }
-    };
-    const [health, blocking, missing, wait, backup, disk, tempdb] = await Promise.all([
-      one(SCAN_Q.health), one(SCAN_Q.blocking), one(SCAN_Q.missing),
-      one(SCAN_Q.wait), one(SCAN_Q.backup), one(SCAN_Q.disk), one(SCAN_Q.tempdb),
-    ]);
-    return { ok: true, health, blocking, missing, wait, backup, disk, tempdb };
+    const calistir = async (q) => (await pool.request().query(q)).recordset || [];
+    // Her bolum ayri durumla doner (olculdu / veri_yok / okunamadi); hata yutulmaz
+    return await tarama.taramaYap(calistir, SCAN_Q);
   } catch (err) {
     return { ok: false, error: err.message };
   } finally {

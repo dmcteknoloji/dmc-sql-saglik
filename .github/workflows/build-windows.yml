@@ -17,8 +17,34 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 30
+    env:
+      # Imza sertifikasi (PFX, base64 ya da https adresi) ve parolasi: depo secret'lari.
+      # Tanimli degilse (fork PR'lari dahil) paket imzasiz uretilir.
+      WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+      WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+      # Depo degiskenleri (Settings > Variables)
+      IMZASIZ_SURUME_IZIN: ${{ vars.IMZASIZ_SURUME_IZIN }}
+      BEKLENEN_YAYIMCI: ${{ vars.IMZA_YAYIMCI_ADI }}
     steps:
       - uses: actions/checkout@v4
+
+      # Imza politikasi: v* etiketi (surum) imzasiz uretilemez.
+      # Gecici istisna icin IMZASIZ_SURUME_IZIN=true depo degiskeni gerekir.
+      - name: Signing policy
+        id: imza
+        shell: bash
+        run: |
+          if [ -n "$WIN_CSC_LINK" ]; then
+            echo "imzali=true" >> "$GITHUB_OUTPUT"
+            echo "Imza sertifikasi tanimli, paket imzalanacak."
+          else
+            echo "imzali=false" >> "$GITHUB_OUTPUT"
+            echo "Imza sertifikasi tanimli degil, paket imzasiz uretilecek."
+            if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$IMZASIZ_SURUME_IZIN" != "true" ]; then
+              echo "::error::Surum etiketi icin WIN_CSC_LINK ve WIN_CSC_KEY_PASSWORD secret'lari gerekli. Gecici istisna: IMZASIZ_SURUME_IZIN=true depo degiskeni."
+              exit 1
+            fi
+          fi
 
       - uses: actions/setup-node@v4
         with:
@@ -41,9 +67,26 @@ jobs:
       - name: Test
         run: npm test
 
-      # Windows installer (.exe) uret
+      # Windows installer (.exe) uret. WIN_CSC_LINK varsa electron-builder imzalar.
       - name: Build installer
         run: npm run dist
+
+      # Imza dogrulama: imzali uretimde Valid + zaman damgasi (+ yayimci) zorunlu.
+      # Imzasiz uretimde (PR, elle calistirma, izinli surum) durum yazilir, NotSigned hata sayilmaz.
+      - name: Verify Authenticode signature (installer and app)
+        shell: pwsh
+        env:
+          IMZALI: ${{ steps.imza.outputs.imzali }}
+        run: |
+          $dosyalar = @(
+            (Get-ChildItem dist -Filter "*Setup*.exe" | Select-Object -First 1).FullName,
+            "dist/win-unpacked/DMC SQL Saglik.exe"
+          )
+          $arg = @{ Dosyalar = $dosyalar }
+          if ($env:IMZALI -ne "true") { $arg.ImzasizIzinli = $true }
+          if ($env:BEKLENEN_YAYIMCI) { $arg.BeklenenYayimci = $env:BEKLENEN_YAYIMCI }
+          ./scripts/imza-dogrula.ps1 @arg
+          if ($LASTEXITCODE -ne 0) { throw "Imza dogrulama basarisiz" }
 
       # Paketli uygulamanin EXE'si ELECTRON_RUN_AS_NODE=1 ile MCP olarak baslatilir:
       # initialize, 18 arac, SQL baglantisi yokken tam_teshis davranisi
@@ -54,9 +97,11 @@ jobs:
             "dist/win-unpacked/DMC SQL Saglik.exe" \
             "dist/win-unpacked/resources/mcp/index.js"
 
-      # Kurucuyu sessiz kur, kurulu EXE ile ayni testi tekrarla
+      # Kurucuyu sessiz kur, kurulu EXE ile ayni testi ve imza dogrulamasini tekrarla
       - name: Smoke test installed MCP (NSIS silent install)
         shell: pwsh
+        env:
+          IMZALI: ${{ steps.imza.outputs.imzali }}
         run: |
           $setup = Get-ChildItem dist -Filter "*Setup*.exe" | Select-Object -First 1
           if (-not $setup) { throw "Kurucu bulunamadi" }
@@ -67,6 +112,11 @@ jobs:
           $mcp = Join-Path $hedef "resources/mcp/index.js"
           if (-not (Test-Path $exe)) { throw "Kurulu EXE yok: $exe" }
           if (-not (Test-Path $mcp)) { throw "Kurulu MCP yok: $mcp" }
+          $arg = @{ Dosyalar = @($exe) }
+          if ($env:IMZALI -ne "true") { $arg.ImzasizIzinli = $true }
+          if ($env:BEKLENEN_YAYIMCI) { $arg.BeklenenYayimci = $env:BEKLENEN_YAYIMCI }
+          ./scripts/imza-dogrula.ps1 @arg
+          if ($LASTEXITCODE -ne 0) { throw "Kurulu EXE imza dogrulamasi basarisiz" }
           node scripts/mcp-smoke.mjs --beklenen-arac 18 -- $exe $mcp
           if ($LASTEXITCODE -ne 0) { throw "Kurulu MCP duman testi basarisiz" }
 
@@ -75,3 +125,27 @@ jobs:
         with:
           name: DMC-SQL-Saglik-Setup
           path: dist/*.exe
+
+  # Surum taslagi: yalniz v* etiketinde ve build isi (imza dogrulama dahil) basariliysa.
+  # Taslak olusur, yayimlamayi bir insan yapar.
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DMC-SQL-Saglik-Setup
+          path: dist
+      - name: Create draft release with installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.exe -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" dist/*.exe -R "$GITHUB_REPOSITORY" --draft --title "$TAG" --generate-notes
+          fi

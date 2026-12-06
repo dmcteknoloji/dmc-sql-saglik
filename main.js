@@ -7,6 +7,8 @@ const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
 const sql = require("mssql");
+// Ortak baglanti sozlesmesi MCP klasorunde durur (pakette extraResources ile gelir)
+const baglanti = require(path.join(path.dirname(mcpScriptPath()), "lib", "baglanti.cjs"));
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -33,26 +35,20 @@ app.on("activate", () => {
 
 // --- yardimcilar -----------------------------------------------------------
 
+// Baglanti ayarlari MCP ile ORTAK sozlesmeden gelir (mcp/lib/baglanti.cjs):
+// sihirbazda test edilen ayar ile MCP'nin kullandigi ayar ayni koddan cikar.
 function sqlConfig(c) {
-  const host = String(c.server || "").split(",");
-  return {
-    server: host[0].replace(/^tcp:/i, ""),
-    port: host[1] ? Number(host[1]) : undefined,
-    database: c.database || "master",
-    user: c.user,
-    password: c.password,
-    options: { encrypt: true, trustServerCertificate: true },
+  return baglanti.mssqlAyarlari(baglanti.normalle(c), {
     connectionTimeout: 10000,
     requestTimeout: 10000,
-  };
+  });
 }
 
-function connStr(c) {
-  const srv = c.server + (c.server.includes(",") ? "" : "");
-  return (
-    `Server=${srv};Database=${c.database || "master"};` +
-    `User Id=${c.user};Password=${c.password};` +
-    `Encrypt=true;TrustServerCertificate=true;ApplicationIntent=ReadOnly;`
+// MCP kaydinin env blogu: yapilandirilmis alanlar (baglanti dizesi degil)
+function mcpEnv(c) {
+  return Object.assign(
+    { ELECTRON_RUN_AS_NODE: "1" }, // exe'yi saf-node modunda calistir
+    baglanti.envGirdisi(baglanti.normalle(c))
   );
 }
 
@@ -99,10 +95,7 @@ ipcMain.handle("install", async (_e, c) => {
     cfg.mcpServers["mssql-health"] = {
       command: process.execPath, // bu uygulamanin exe'si
       args: [mcpScriptPath()],
-      env: {
-        ELECTRON_RUN_AS_NODE: "1", // exe'yi saf-node modunda calistir
-        MSSQL_CONNECTION_STRING: connStr(c),
-      },
+      env: mcpEnv(c),
     };
     fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), "utf8");
     return { ok: true, path: cfgPath };
@@ -128,7 +121,7 @@ ipcMain.handle("copy-config", async (_e, c) => {
         "mssql-health": {
           command: process.execPath,
           args: [mcpScriptPath()],
-          env: { ELECTRON_RUN_AS_NODE: "1", MSSQL_CONNECTION_STRING: connStr(c) },
+          env: mcpEnv(c),
         },
       },
     };

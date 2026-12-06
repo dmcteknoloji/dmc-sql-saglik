@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { topla, kontrolEt, metinUret } from "../scripts/ucuncu-taraf-bildirimleri.mjs";
 
 const kok = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const oku = (...p) => fs.readFileSync(path.join(kok, ...p), "utf8");
+// Windows checkout CRLF getirebilir: satir sonlari normallestirilir
+const oku = (...p) => fs.readFileSync(path.join(kok, ...p), "utf8").replace(/\r\n/g, "\n");
 const pj = JSON.parse(oku("package.json"));
 const mcpPj = JSON.parse(oku("mcp", "package.json"));
 const bagimlilikVar = fs.existsSync(path.join(kok, "node_modules", "mssql")) && fs.existsSync(path.join(kok, "mcp", "node_modules", "mssql"));

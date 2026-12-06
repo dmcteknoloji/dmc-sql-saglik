@@ -1,0 +1,3 @@
+# Bildirim dosyalari her platformda LF kalir (testler ve uretim betigi bayt bazinda karsilastirir)
+LICENSE text eol=lf
+THIRD-PARTY-NOTICES.txt text eol=lf

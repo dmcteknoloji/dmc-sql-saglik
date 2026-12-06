@@ -3,14 +3,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const mcpDir = path.join(dir, "..", "mcp");
 const require = createRequire(mcpDir + "/");
 
 test("kapali portta sunucu_sagligi baglanti hatasi doner, VIEW SERVER STATE onermez", { timeout: 60000 }, async () => {
-  const { Client } = await import(require.resolve("@modelcontextprotocol/sdk/client/index.js"));
-  const { StdioClientTransport } = await import(require.resolve("@modelcontextprotocol/sdk/client/stdio.js"));
+  const { Client } = await import(pathToFileURL(require.resolve("@modelcontextprotocol/sdk/client/index.js")).href);
+  const { StdioClientTransport } = await import(pathToFileURL(require.resolve("@modelcontextprotocol/sdk/client/stdio.js")).href);
   const t = new StdioClientTransport({
     command: process.execPath,
     args: [path.join(mcpDir, "index.js")],

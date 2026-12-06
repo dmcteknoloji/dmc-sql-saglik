@@ -48,7 +48,13 @@
       }
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "signtoolOptions": {
+        "signingHashAlgorithms": [
+          "sha256"
+        ],
+        "rfc3161TimeStampServer": "http://timestamp.digicert.com"
+      }
     },
     "nsis": {
       "oneClick": false,

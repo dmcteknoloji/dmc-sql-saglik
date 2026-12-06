@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "DMC SQL Saglik uygulamasinin gomulu MCP sunucusu (salt-okunur).",
+  "license": "MIT",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
     "mssql": "^11.0.1"

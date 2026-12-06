@@ -15,8 +15,8 @@
     "mssql": "^11.0.1"
   },
   "devDependencies": {
-    "electron": "^31.0.0",
-    "electron-builder": "^25.0.0"
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "com.dmcteknoloji.sqlsaglik",
@@ -35,6 +35,13 @@
       {
         "from": "mcp",
         "to": "mcp",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "mcp/node_modules",
+        "to": "mcp/node_modules",
         "filter": [
           "**/*"
         ]

@@ -48,6 +48,12 @@ npm run dist       # dist/ altında NSIS kurulumu (.exe)
 node scripts/mcp-smoke.mjs -- "dist/win-unpacked/DMC SQL Saglik.exe" "dist/win-unpacked/resources/mcp/index.js"
 ```
 
+## Electron sürümü ve güncelleme
+
+Uygulama Electron 45 hattındadır (Electron ekibi son üç kararlı ana sürümü destekler). Geliştirme için Node.js 22.12 ya da üstü gerekir. `.github/dependabot.yml` Electron, electron-builder, MCP bağımlılıkları ve GitHub Actions için haftalık güncelleme PR'ı açar. Her PR'da `build-windows` işi paketli EXE ile MCP'yi başlatıp sınar.
+
+`electron-builder` 26, `extraResources` içinde kök `node_modules` klasörünü kopyalamaz. Bu yüzden `package.json` içinde `mcp/node_modules` ayrı bir `extraResources` girdisi olarak tanımlıdır. Bu girdi silinirse paketli MCP açılmaz, duman testi bunu yakalar.
+
 ## Mevcut Electron ürünüyle birlikte yayınlama
 
 Bu uygulama bağımsız çalışır. Mevcut Electron ürününüze **modül** olarak da gömülebilir:

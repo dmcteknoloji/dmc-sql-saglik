@@ -8,7 +8,8 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win --publish never",
-    "postinstall": "cd mcp && npm install"
+    "postinstall": "cd mcp && npm install",
+    "test": "node --test"
   },
   "dependencies": {
     "mssql": "^11.0.1"

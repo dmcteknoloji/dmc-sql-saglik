@@ -6,6 +6,8 @@ const { app, BrowserWindow, ipcMain, shell, clipboard } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
+// Ayar dosyasi birlestirme mantigi MCP klasorunde durur (pakette extraResources ile gelir)
+const ayarDosyasi = require(path.join(path.dirname(mcpScriptPath()), "lib", "ayardosyasi.cjs"));
 const sql = require("mssql");
 
 function createWindow() {
@@ -90,13 +92,7 @@ ipcMain.handle("test-connection", async (_e, c) => {
 ipcMain.handle("install", async (_e, c) => {
   try {
     const cfgPath = claudeConfigPath();
-    fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
-    let cfg = {};
-    if (fs.existsSync(cfgPath)) {
-      try { cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8")) || {}; } catch { cfg = {}; }
-    }
-    cfg.mcpServers = cfg.mcpServers || {};
-    cfg.mcpServers["mssql-health"] = {
+    const kayit = {
       command: process.execPath, // bu uygulamanin exe'si
       args: [mcpScriptPath()],
       env: {
@@ -104,8 +100,9 @@ ipcMain.handle("install", async (_e, c) => {
         MSSQL_CONNECTION_STRING: connStr(c),
       },
     };
-    fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), "utf8");
-    return { ok: true, path: cfgPath };
+    // Bozuk/beklenmeyen ayar dosyasi ezilmez; gecerli dosya yedeklenip atomik yazilir
+    const r = ayarDosyasi.mcpKaydiEkle(cfgPath, "mssql-health", kayit);
+    return { ok: true, path: cfgPath, yedek: r.yedek };
   } catch (err) {
     return { ok: false, error: err.message };
   }

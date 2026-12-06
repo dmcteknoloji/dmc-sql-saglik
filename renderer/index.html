@@ -48,6 +48,9 @@
   .card .ico { font-size:15px; flex:none; width:18px; text-align:center; }
   .card.warn { border-color:#7a5a36; background:#241c0e; }
   .card.bad  { border-color:#7a3636; background:#241212; }
+  .card.unk  { border-color:#4a5a78; background:#151d33; border-style:dashed; }
+  .card.unk .val { color:#ffd9a0; font-weight:600; }
+  #scanUyari { display:none; margin-top:8px; padding:10px 12px; border-radius:9px; font-size:13px; background:#3a2a10; color:#ffd9a0; border:1px solid #7a5a36; }
   .card .lbl { color:#cfe3ff; flex:1; }
   .card .val { color:#fff; font-weight:600; white-space:nowrap; }
   #scan { display:none; }
@@ -133,6 +136,7 @@
       <button class="secondary" id="btnScanBack" style="flex:none;padding:6px 12px;font-size:12px">← Geri</button>
     </div>
     <div id="scanHead" style="font-size:13px;color:#bcd4f2"></div>
+    <div id="scanUyari"></div>
     <div id="scanCards"></div>
     <div style="margin-top:14px;background:#0e2a4f;border:1px solid #2c4a7e;border-radius:10px;padding:12px 14px;font-size:13px">
       💡 Bu <b>anlık</b> bir tarama. Sürekli izleme (7/24, geçmiş, uyarı) için:
@@ -141,6 +145,7 @@
   </div>
 
 </div>
+<script src="kartlar.js"></script>
 <script src="renderer.js"></script>
 </body>
 </html>

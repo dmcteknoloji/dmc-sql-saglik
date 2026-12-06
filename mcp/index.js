@@ -10,6 +10,9 @@ import {
   CallToolRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import sql from "mssql";
+import { tamTeshis } from "./lib/karne.js";
+import yedek from "./lib/yedek.cjs";
+import bekleme from "./lib/bekleme.cjs";
 
 // --- baglanti yapilandirmasi (env'den) ------------------------------------
 
@@ -170,23 +173,7 @@ const SORGULAR = {
       CONVERT(decimal(5,2), 100.0 * wait_time_ms / NULLIF(SUM(wait_time_ms) OVER(), 0)) AS yuzde
     FROM sys.dm_os_wait_stats
     WHERE waiting_tasks_count > 0
-      AND wait_type NOT IN (
-        'CLR_SEMAPHORE','LAZYWRITER_SLEEP','RESOURCE_QUEUE','SLEEP_TASK','SLEEP_SYSTEMTASK',
-        'SQLTRACE_BUFFER_FLUSH','WAITFOR','LOGMGR_QUEUE','CHECKPOINT_QUEUE','REQUEST_FOR_DEADLOCK_SEARCH',
-        'XE_TIMER_EVENT','BROKER_TO_FLUSH','BROKER_TASK_STOP','CLR_MANUAL_EVENT','CLR_AUTO_EVENT',
-        'DISPATCHER_QUEUE_SEMAPHORE','FT_IFTS_SCHEDULER_IDLE_WAIT','XE_DISPATCHER_WAIT','XE_DISPATCHER_JOIN',
-        'BROKER_EVENTHANDLER','TRACEWRITE','FT_IFTSHC_MUTEX','SQLTRACE_INCREMENTAL_FLUSH_SLEEP',
-        'BROKER_RECEIVE_WAITFOR','ONDEMAND_TASK_QUEUE','DBMIRROR_EVENTS_QUEUE','DBMIRRORING_CMD',
-        'BROKER_TRANSMITTER','SQLTRACE_WAIT_ENTRIES','SLEEP_BPOOL_FLUSH','SQLTRACE_LOCK',
-        'DIRTY_PAGE_POLL','SP_SERVER_DIAGNOSTICS_SLEEP','HADR_WORK_QUEUE','HADR_TIMER_TASK',
-        'HADR_CLUSAPI_CALL','QDS_PERSIST_TASK_MAIN_LOOP_SLEEP','QDS_ASYNC_QUEUE','QDS_SHUTDOWN_QUEUE',
-        'REDO_THREAD_PENDING_WORK','SLEEP_DBSTARTUP','SLEEP_MASTERDBREADY','SLEEP_MSDBSTARTUP',
-        'SLEEP_TEMPDBSTARTUP','WAIT_XTP_HOST_WAIT','WAIT_XTP_OFFLINE_CKPT_NEW_LOG','WAIT_XTP_CKPT_CLOSE',
-        'XE_LIVE_TARGET_TVF','PWAIT_ALL_COMPONENTS_INITIALIZED','PREEMPTIVE_XE_GETTARGETSTATE',
-        'SOS_WORK_DISPATCHER','QDS_SHUTDOWN_QUEUE','WAIT_XTP_RECOVERY','PVS_PREALLOCATE','PREEMPTIVE_OS_FLUSHFILEBUFFERS',
-        'HADR_FILESTREAM_IOMGR_IOCOMPLETION','AZURE_IMDS_VERSIONS','VDI_CLIENT_OTHER',
-        'PARALLEL_REDO_DRAIN_WORKER','PARALLEL_REDO_LOG_CACHE','PARALLEL_REDO_TRAN_LIST','PARALLEL_REDO_WORKER_SYNC','PARALLEL_REDO_WORKER_WAIT_WORK','PREEMPTIVE_HADR_LEASE_MECHANISM','STARTUP_DEPENDENCY_MANAGER','WAIT_XTP_HOST_WAIT','PARALLEL_REDO_WORKER_WAIT_FOR_BARRIER','PWAIT_EXTENSIBILITY_CLEANUP_TASK','CHKPT'
-      )
+      AND wait_type NOT IN (${bekleme.SQL_LISTESI})
     ORDER BY wait_time_ms DESC;`,
 
   log_kullanimi: `DBCC SQLPERF(LOGSPACE);`,
@@ -204,20 +191,8 @@ const SORGULAR = {
     CROSS APPLY sys.dm_os_volume_stats(mf.database_id, mf.file_id) vs
     ORDER BY vs.available_bytes ASC;`,
 
-  yedek_durumu: `
-    SELECT
-      d.name                 AS veritabani,
-      d.recovery_model_desc  AS kurtarma_modeli,
-      MAX(CASE WHEN b.type = 'D' THEN b.backup_finish_date END) AS son_full,
-      MAX(CASE WHEN b.type = 'I' THEN b.backup_finish_date END) AS son_diff,
-      MAX(CASE WHEN b.type = 'L' THEN b.backup_finish_date END) AS son_log,
-      DATEDIFF(HOUR, MAX(CASE WHEN b.type = 'D' THEN b.backup_finish_date END), GETDATE()) AS full_kac_saat_once
-    FROM sys.databases d
-    LEFT JOIN msdb.dbo.backupset b ON b.database_name = d.name
-    WHERE d.database_id > 4 AND d.state_desc = 'ONLINE'
-    GROUP BY d.name, d.recovery_model_desc
-    ORDER BY CASE WHEN MAX(CASE WHEN b.type = 'D' THEN b.backup_finish_date END) IS NULL THEN 0 ELSE 1 END,
-             full_kac_saat_once DESC;`,
+  // Ortak kural ve aciklama: lib/yedek.cjs (Hizli Tarama ayni sorguyu kullanir)
+  yedek_durumu: yedek.YEDEK_SORGUSU,
 
   tempdb_kullanimi: `
     SELECT
@@ -392,7 +367,7 @@ const ARAC_TANIMLARI = [
   {
     name: "yedek_durumu",
     description:
-      "Her veritabaninin son full/diff/log yedegi ve full yedegin kac saat once alindigi. 'Yedegim guncel mi?' icin. (msdb okuma izni gerekir, setup script'te.) Salt-okunur.",
+      "Her ONLINE kullanici veritabaninin son full/diff/log yedegi ve full yedegin kac saat once alindigi. Kayitlar adin yaninda family_guid ile eslesir (ayni adla yeniden olusturulan DB eski gecmisi almaz). Yerel msdb gecmisinde kayit olmamasi 'yedek yok' DEMEK DEGILDIR (gecmis temizlenmis olabilir, AG'de yedek baska replikada alinabilir); kayit_sayisi ve msdb_gecmis_gun sutunlarina bakin. 'Yedegim guncel mi?' icin. msdb okuma izni gerekir. Salt-okunur.",
   },
   {
     name: "tempdb_kullanimi",
@@ -442,7 +417,7 @@ const ARAC_TANIMLARI = [
   {
     name: "tam_teshis",
     description:
-      "TEK cagride butunsel SAGLIK KARNESI: offline DB, blocking, yedek acigi, disk, baskin bekleme, eksik index, konfig sapmasi ve uzun transaction'lari onceliklendirilmis (kritik/uyari) tek raporda toplar. 'Sunucuma genel bir bak' / 'bir sorun var mi' icin ideal baslangic. Salt-okunur.",
+      "TEK cagride butunsel SAGLIK KARNESI: offline DB, blocking, yedek acigi, disk, baskin bekleme, eksik index, konfig sapmasi ve uzun transaction'lari onceliklendirilmis (kritik/uyari) tek raporda toplar. Okunamayan kontrolleri (izin, zaman asimi) ayri listeler ve eksik taramayi 'sorun yok' diye sunmaz; sunucuya ulasilamazsa hata doner. 'Sunucuma genel bir bak' / 'bir sorun var mi' icin ideal baslangic. Salt-okunur.",
   },
   {
     name: "surekli_izleme",
@@ -459,40 +434,13 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
   })),
 }));
 
-async function tamTeshis() {
-  const tek = async (q) => { try { return await calistir(q); } catch (e) { return null; } };
-  const F = [];
-  const h = ((await tek("SELECT CONVERT(varchar(128),SERVERPROPERTY('MachineName')) AS makine, CONVERT(varchar(64),SERVERPROPERTY('Edition')) AS edition, CONVERT(varchar(32),SERVERPROPERTY('ProductVersion')) AS surum, DATEDIFF(HOUR,si.sqlserver_start_time,GETDATE()) AS uptime, (SELECT COUNT(*) FROM sys.databases) AS db, (SELECT COUNT(*) FROM sys.databases WHERE state_desc<>'ONLINE') AS offline FROM sys.dm_os_sys_info si")) || [{}])[0] || {};
-  if (h.offline > 0) F.push({ s: 0, t: h.offline + " veritabani ONLINE degil" });
-  const bl = ((await tek("SELECT COUNT(*) AS n FROM sys.dm_exec_requests WHERE blocking_session_id<>0")) || [{}])[0];
-  if (bl.n > 0) F.push({ s: 1, t: "Blocking: " + bl.n + " oturum engellenmis" });
-  const yb = await tek("SELECT name FROM sys.databases d WHERE d.database_id>4 AND d.state_desc='ONLINE' AND NOT EXISTS (SELECT 1 FROM msdb.dbo.backupset b WHERE b.database_name=d.name AND b.type='D')");
-  if (yb === null) F.push({ s: 1, t: "Yedek durumu okunamadi (msdb izni gerekebilir)" });
-  else if (yb.length > 0) F.push({ s: 0, t: "Full yedegi OLMAYAN DB: " + yb.map((r) => r.name).join(", ") });
-  const dk = ((await tek("SELECT MIN(CONVERT(decimal(5,1),100.0*vs.available_bytes/NULLIF(vs.total_bytes,0))) AS bos FROM sys.master_files mf CROSS APPLY sys.dm_os_volume_stats(mf.database_id,mf.file_id) vs")) || [{}])[0];
-  if (dk.bos != null) { if (dk.bos < 15) F.push({ s: 0, t: "Disk bos alani dusuk: %" + dk.bos }); else if (dk.bos < 25) F.push({ s: 1, t: "Disk bos alani azaliyor: %" + dk.bos }); }
-  const mi = ((await tek("SELECT COUNT(*) AS n FROM sys.dm_db_missing_index_group_stats")) || [{}])[0];
-  if (mi.n > 0) F.push({ s: 1, t: mi.n + " eksik index onerisi var (eksik_index_create ile alin)" });
-  const cf = ((await tek("SELECT SUM(CASE WHEN (name='cost threshold for parallelism' AND CONVERT(int,value_in_use)<25) OR (name='max degree of parallelism' AND CONVERT(int,value_in_use)=0) OR (name='max server memory (MB)' AND CONVERT(bigint,value_in_use)>=2147483647) OR (name='optimize for ad hoc workloads' AND CONVERT(int,value_in_use)=0) THEN 1 ELSE 0 END) AS n FROM sys.configurations")) || [{}])[0];
-  if (cf.n > 0) F.push({ s: 1, t: cf.n + " sunucu ayari best-practice disinda (konfig_denetimi ile bakin)" });
-  const lt = ((await tek("SELECT COUNT(*) AS n FROM sys.dm_tran_database_transactions dt JOIN sys.dm_tran_session_transactions stx ON stx.transaction_id=dt.transaction_id WHERE dt.database_transaction_begin_time IS NOT NULL AND DATEDIFF(SECOND,dt.database_transaction_begin_time,GETDATE())>60")) || [{}])[0];
-  if (lt.n > 0) F.push({ s: 1, t: lt.n + " uzun acik transaction (>60sn)" });
-  F.sort((a, b) => a.s - b.s);
-  const ico = (x) => (x === 0 ? "⛔" : x === 1 ? "⚠" : "✓");
-  const gun = h.uptime != null ? Math.floor(h.uptime / 24) + "g uptime" : "";
-  let out = "### Saglik Karnesi — " + (h.makine || "?") + "\n";
-  out += (h.edition || "") + " " + (h.surum || "") + "  ·  " + gun + "  ·  " + (h.db == null ? "?" : h.db) + " DB\n\n";
-  if (!F.length) out += "✓ Belirgin bir sorun bulunmadi.";
-  else out += F.map((f) => ico(f.s) + " " + f.t).join("\n");
-  const kr = F.filter((f) => f.s === 0).length, uy = F.filter((f) => f.s === 1).length;
-  out += "\n\nOzet: " + kr + " kritik, " + uy + " uyari. Detay icin ilgili araci cagirin.";
-  return out;
-}
-
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const { name } = req.params;
   if (name === "surekli_izleme") return metin(SENTINEL);
-  if (name === "tam_teshis") return metin(await tamTeshis() + FOOTER);
+  if (name === "tam_teshis") {
+    const k = await tamTeshis(calistir);
+    return metin(k.hata ? k.metin : k.metin + FOOTER, k.hata);
+  }
   const query = SORGULAR[name];
   if (!query) return metin(`Bilinmeyen arac: ${name}`, true);
   try {

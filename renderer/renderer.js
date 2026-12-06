@@ -15,6 +15,12 @@ function setStatus(kind, msg) {
   s.textContent = msg;
 }
 
+// Baglanti basarisi ile izin durumu ayri gosterilir (bkz. lib/yetki.js).
+function yetkiMetni(y) {
+  if (!y) return "";
+  return y.uyari || ""; // metin lib/yetki.js'te uretilir, burada yalniz gosterilir
+}
+
 function validate(c) {
   if (!c.server) return "SQL sunucu adını girin.";
   if (!c.user) return "Kullanıcı adını girin.";
@@ -30,8 +36,10 @@ $("btnTest").addEventListener("click", async () => {
   $("btnTest").disabled = true;
   const r = await window.api.testConnection(c);
   $("btnTest").disabled = false;
-  if (r.ok) setStatus("ok", "✓ Bağlantı başarılı — " + r.info);
-  else setStatus("err", "✗ Bağlanılamadı: " + r.error);
+  if (!r.ok) return setStatus("err", "✗ Bağlanılamadı: " + r.error);
+  const yt = yetkiMetni(r.yetki);
+  if (yt) setStatus("warn", "✓ Bağlantı başarılı — " + r.info + "\n⚠ " + yt);
+  else setStatus("ok", "✓ Bağlantı başarılı — " + r.info + (r.yetki && r.yetki.tamam ? "\n✓ Gerekli izinler tamam." : ""));
 });
 
 let lastConfigPath = "";
@@ -52,6 +60,9 @@ $("btnInstall").addEventListener("click", async () => {
   $("btnInstall").disabled = false;
   if (r.ok) {
     lastConfigPath = r.path;
+    const w = yetkiMetni(t.yetki);
+    $("doneWarn").textContent = w ? "⚠ " + w : "";
+    $("doneWarn").style.display = w ? "block" : "none";
     $("form").style.display = "none";
     $("done").style.display = "block";
   } else {

@@ -35,6 +35,9 @@
   .status { margin-top: 16px; font-size: 13.5px; min-height: 20px; padding: 10px 12px; border-radius: 9px; display: none; }
   .status.ok { display: block; background: #0d3a2a; color: #7af0c0; border: 1px solid #1c6b4d; }
   .status.err { display: block; background: #3a1d1d; color: #ffb4b4; border: 1px solid #7a3636; }
+  .status.warn { display: block; background: #3a2e12; color: #ffd98a; border: 1px solid #7a5a36; white-space: pre-line; }
+  .status.ok, .status.err, .status.info { white-space: pre-line; }
+  #doneWarn { display: none; text-align: left; margin-top: 12px; padding: 10px 12px; border-radius: 9px; font-size: 12.5px; background: #3a2e12; color: #ffd98a; border: 1px solid #7a5a36; }
   .status.info { display: block; background: #102a55; color: #bcd4f2; border: 1px solid #27406e; }
   .note { font-size: 12px; color: #8fa9cf; margin-top: auto; padding-top: 14px; }
   /* basari ekrani */
@@ -109,6 +112,7 @@
     <div class="big">🎉</div>
     <h2>Kuruldu!</h2>
     <div class="sub">Şimdi <b>Claude Desktop</b>'ı tamamen kapatıp tekrar açın ve sorun:</div>
+    <div id="doneWarn"></div>
     <div class="q"><b>"SQL sunucumun sağlığını göster"</b></div>
     <div class="q"><b>"Sunucum şu an neden yavaş?"</b></div>
     <div class="q"><b>"Hangi index'ler eksik?"</b></div>

@@ -10,6 +10,8 @@ import {
   CallToolRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import sql from "mssql";
+import { hataMetni } from "./lib/hata.js";
+import { sorguMetniniMaskele } from "./lib/sorgu-metni.js";
 
 // --- baglanti yapilandirmasi (env'den) ------------------------------------
 
@@ -496,14 +498,10 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const query = SORGULAR[name];
   if (!query) return metin(`Bilinmeyen arac: ${name}`, true);
   try {
-    const rows = await calistir(query);
+    const rows = sorguMetniniMaskele(name, await calistir(query));
     return metin(`### ${name}\n\n` + tablo(rows) + FOOTER);
   } catch (e) {
-    return metin(
-      `'${name}' calistirilamadi: ${e.message}\n\n` +
-        `Kontrol: baglanti dizesi dogru mu? Login 'VIEW SERVER STATE' iznine sahip mi? Sunucu erisilebilir mi?`,
-      true
-    );
+    return metin(await hataMetni(name, e, calistir), true);
   }
 });
 

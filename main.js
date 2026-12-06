@@ -72,12 +72,15 @@ function mcpScriptPath() {
 
 // --- IPC: baglanti testi ---------------------------------------------------
 
+const { yetkiOlc } = require("./lib/yetki");
+
 ipcMain.handle("test-connection", async (_e, c) => {
   let pool;
   try {
     pool = await new sql.ConnectionPool(sqlConfig(c)).connect();
     const r = await pool.request().query("SELECT @@VERSION AS v");
-    return { ok: true, info: String(r.recordset[0].v).split("\n")[0].trim() };
+    const yetki = await yetkiOlc(pool); // baglanti basarisi ile izin durumu ayri raporlanir
+    return { ok: true, info: String(r.recordset[0].v).split("\n")[0].trim(), yetki };
   } catch (err) {
     return { ok: false, error: err.message };
   } finally {

@@ -12,7 +12,7 @@
     "smoke:mcp": "node scripts/mcp-smoke.mjs -- node mcp/index.js"
   },
   "dependencies": {
-    "mssql": "^11.0.1"
+    "mssql": "^12.8.4"
   },
   "devDependencies": {
     "electron": "^45.6.1",

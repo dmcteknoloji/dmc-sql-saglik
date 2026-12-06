@@ -26,7 +26,7 @@ jobs:
       IMZASIZ_SURUME_IZIN: ${{ vars.IMZASIZ_SURUME_IZIN }}
       BEKLENEN_YAYIMCI: ${{ vars.IMZA_YAYIMCI_ADI }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Imza politikasi: v* etiketi (surum) imzasiz uretilemez.
       # Gecici istisna icin IMZASIZ_SURUME_IZIN=true depo degiskeni gerekir.

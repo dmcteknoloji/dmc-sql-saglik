@@ -25,6 +25,10 @@
       "preload.js",
       "renderer/**/*"
     ],
+    "extraFiles": [
+      "LICENSE",
+      "THIRD-PARTY-NOTICES.txt"
+    ],
     "extraResources": [
       {
         "from": "mcp",

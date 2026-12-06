@@ -52,3 +52,18 @@ Bu asistan **anlık** teşhis verir. Sürekli izleme, geçmiş trend, uyarı ve 
 ## Notlar
 - Sihirbaz şu an **Claude Desktop** ayar dosyasını yazar. ChatGPT/Gemini için ayar yolu/biçimi farklıdır; `main.js > claudeConfigPath()` ve `install` bunun için genişletilebilir.
 - İkon eklemek için `build/icon.ico` koyup `package.json > build.win.icon` ayarlayın.
+
+## Lisans
+
+Bu proje MIT lisansıyla dağıtılır, metin kökteki `LICENSE` dosyasındadır (`package.json` ve `mcp/package.json` de `MIT` der).
+
+Kurucu paketine giren üçüncü taraf bağımlılıkların lisans bildirimi `THIRD-PARTY-NOTICES.txt` dosyasındadır. `LICENSE` ve `THIRD-PARTY-NOTICES.txt` kurulum klasöründe EXE'nin yanına kopyalanır (`package.json > build.extraFiles`). Electron ve Chromium bildirimleri electron-builder'ın koyduğu `LICENSE.electron.txt` ve `LICENSES.chromium.html` dosyalarındadır.
+
+Bağımlılık değiştiğinde bildirimi yeniden üretin (önce `npm ci` ve `npm ci --prefix mcp`):
+
+```bash
+node scripts/ucuncu-taraf-bildirimleri.mjs            # THIRD-PARTY-NOTICES.txt yazar
+node scripts/ucuncu-taraf-bildirimleri.mjs --kontrol  # bildirim eksik mi, izinsiz lisans var mı bakar
+```
+
+`node --test` aynı kontrolü yapar (test/lisans-bildirimleri.test.mjs). Yalnız üretim bağımlılıkları kapsanır, Electron ve electron-builder geliştirme bağımlılığıdır.

@@ -21,21 +21,31 @@ mcp/package.json        motor bağımlılıkları (extraResources ile paketlenir
 ## Geliştirme (GUI'yi denemek)
 
 ```bash
-npm install        # ayrıca mcp/ deps'i de kurar (postinstall)
-npm start          # sihirbaz penceresi açılır
+npm ci                    # uygulama bağımlılıkları (package-lock.json'a göre)
+npm ci --prefix mcp       # gömülü MCP motorunun bağımlılıkları (mcp/package-lock.json'a göre)
+npm test                  # birim testleri + MCP stdio duman testi
+npm start                 # sihirbaz penceresi açılır
 ```
+
+MCP bağımlılıkları artık `postinstall` ile kurulmaz, yukarıdaki ikinci komutla bir kez kurulur.
 
 ## Windows installer üretmek
 
 > `.exe` üretimi Windows gerektirir. İki yol:
 
-**A) GitHub Actions (önerilen):** Repoyu push'la; bir `v*` etiketi at (`git tag v1.0.0 && git push --tags`) ya da Actions sekmesinden `build-windows`'u elle çalıştır. `dist/*.exe` artifact olarak iner.
+**A) GitHub Actions (önerilen):** Her pull request'te iş otomatik çalışır (kilitli kurulum, testler, kurucu, paketli EXE ile MCP duman testi). Repoyu push'la; bir `v*` etiketi at (`git tag v1.0.0 && git push --tags`) ya da Actions sekmesinden `build-windows`'u elle çalıştır. `dist/*.exe` artifact olarak iner.
 
 **B) Bir Windows makinesinde:**
 ```bash
-npm install
-cd mcp && npm install && cd ..
+npm ci
+npm ci --prefix mcp
 npm run dist       # dist/ altında NSIS kurulumu (.exe)
+```
+
+Üretilen paketin MCP'yi başlattığını elle denemek için:
+
+```bash
+node scripts/mcp-smoke.mjs -- "dist/win-unpacked/DMC SQL Saglik.exe" "dist/win-unpacked/resources/mcp/index.js"
 ```
 
 ## Mevcut Electron ürünüyle birlikte yayınlama

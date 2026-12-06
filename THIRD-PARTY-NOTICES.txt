@@ -766,7 +766,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE
 
 ==============================================================================
-@azure/msal-browser@5.30.0
+@azure/msal-browser@5.31.0
 Lisans: MIT
 Kaynak: https://github.com/AzureAD/microsoft-authentication-library-for-js.git
 ------------------------------------------------------------------------------
@@ -794,7 +794,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE
 
 ==============================================================================
-@azure/msal-common@16.17.0
+@azure/msal-common@16.18.0
 Lisans: MIT
 Kaynak: https://github.com/AzureAD/microsoft-authentication-library-for-js.git
 ------------------------------------------------------------------------------
@@ -878,7 +878,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-@azure/msal-node@7.2.3
+@azure/msal-node@7.2.4
 Lisans: MIT
 Kaynak: https://github.com/AzureAD/microsoft-authentication-library-for-js.git
 ------------------------------------------------------------------------------

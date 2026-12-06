@@ -9,6 +9,7 @@ import {
   ListToolsRequestSchema,
   CallToolRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import { ddlCikti } from "./lib/ddl.js";
 import sql from "mssql";
 
 // --- baglanti yapilandirmasi (env'den) ------------------------------------
@@ -101,6 +102,11 @@ function tablo(rows, maxRows = 50) {
   let out = [head, sep, body].join("\n");
   if (rows.length > maxRows) out += `\n\n_(${rows.length} satirdan ilk ${maxRows} gosteriliyor)_`;
   return out;
+}
+
+// Araca ozel cikti: DDL onerisi kisaltilmaz (lib/ddl.js), digerleri markdown tablo
+function bicimle(arac, rows) {
+  return arac === "eksik_index_create" ? ddlCikti(rows) : tablo(rows);
 }
 
 function metin(text, isError = false) {
@@ -273,8 +279,8 @@ const SORGULAR = {
       DB_NAME(mid.database_id) AS veritabani,
       CONVERT(decimal(18,1), migs.avg_total_user_cost * migs.avg_user_impact *
         (migs.user_seeks + migs.user_scans)) AS etki,
-      'CREATE INDEX IX_' + OBJECT_NAME(mid.object_id, mid.database_id) + '_'
-        + CONVERT(varchar(20), mig.index_group_handle) + ' ON ' + mid.statement
+      'CREATE INDEX ' + QUOTENAME('IX_' + LEFT(ISNULL(OBJECT_NAME(mid.object_id, mid.database_id), 'obj'), 90) + '_'
+        + CONVERT(varchar(20), mig.index_group_handle)) + ' ON ' + mid.statement
         + ' (' + ISNULL(mid.equality_columns, '')
         + CASE WHEN mid.equality_columns IS NOT NULL AND mid.inequality_columns IS NOT NULL THEN ',' ELSE '' END
         + ISNULL(mid.inequality_columns, '') + ')'
@@ -497,7 +503,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   if (!query) return metin(`Bilinmeyen arac: ${name}`, true);
   try {
     const rows = await calistir(query);
-    return metin(`### ${name}\n\n` + tablo(rows) + FOOTER);
+    return metin(`### ${name}\n\n` + bicimle(name, rows) + FOOTER);
   } catch (e) {
     return metin(
       `'${name}' calistirilamadi: ${e.message}\n\n` +

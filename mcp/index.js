@@ -10,58 +10,19 @@ import {
   CallToolRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import sql from "mssql";
+import baglanti from "./lib/baglanti.cjs";
+
+const { mssqlAyarlari, envdenOku } = baglanti;
 
 // --- baglanti yapilandirmasi (env'den) ------------------------------------
-
-function parseAdo(cs) {
-  const cfg = { options: {} };
-  for (const part of cs.split(";")) {
-    const idx = part.indexOf("=");
-    if (idx < 0) continue;
-    const k = part.slice(0, idx).trim().toLowerCase();
-    const v = part.slice(idx + 1).trim();
-    if (["server", "data source", "addr", "address", "network address"].includes(k)) {
-      const host = v.replace(/^tcp:/i, "");
-      const m = host.match(/^(.*?),(\d+)$/);
-      if (m) { cfg.server = m[1]; cfg.port = parseInt(m[2], 10); }
-      else cfg.server = host;
-    } else if (["database", "initial catalog"].includes(k)) cfg.database = v;
-    else if (["user id", "uid", "user"].includes(k)) cfg.user = v;
-    else if (["password", "pwd"].includes(k)) cfg.password = v;
-    else if (k === "encrypt") cfg.options.encrypt = /true|yes|1/i.test(v);
-    else if (["trustservercertificate", "trust server certificate"].includes(k))
-      cfg.options.trustServerCertificate = /true|yes|1/i.test(v);
-    else if (["applicationintent", "application intent"].includes(k))
-      cfg.options.readOnlyIntent = /readonly/i.test(v);
-  }
-  return cfg;
-}
+// Ayristirma ve varsayilanlar sihirbazla ORTAK: lib/baglanti.cjs
 
 function buildConfig() {
-  const cs = process.env.MSSQL_CONNECTION_STRING;
-  let cfg;
-  if (cs) {
-    cfg = parseAdo(cs);
-  } else {
-    cfg = {
-      server: process.env.MSSQL_SERVER,
-      port: process.env.MSSQL_PORT ? Number(process.env.MSSQL_PORT) : undefined,
-      database: process.env.MSSQL_DATABASE,
-      user: process.env.MSSQL_USER,
-      password: process.env.MSSQL_PASSWORD,
-      options: {},
-    };
-  }
-  cfg.options = cfg.options || {};
-  if (cfg.options.encrypt === undefined) cfg.options.encrypt = true;
-  if (cfg.options.trustServerCertificate === undefined) cfg.options.trustServerCertificate = true;
-  if (cfg.options.readOnlyIntent === undefined) cfg.options.readOnlyIntent = true; // AG read-replica icin guvenli
-  cfg.database = cfg.database || "master";
-  cfg.connectionTimeout = 15000;
-  cfg.requestTimeout = 30000; // agir teshis bile prod'u yormasin
-  cfg.pool = { max: 2, min: 0, idleTimeoutMillis: 30000 };
-  if (!cfg.server) throw new Error("Baglanti yok: MSSQL_CONNECTION_STRING ya da MSSQL_SERVER/MSSQL_USER/MSSQL_PASSWORD ortam degiskenlerini ver.");
-  return cfg;
+  return mssqlAyarlari(envdenOku(process.env), {
+    connectionTimeout: 15000,
+    requestTimeout: 30000, // agir teshis bile prod'u yormasin
+    pool: { max: 2, min: 0, idleTimeoutMillis: 30000 },
+  });
 }
 
 // --- baglanti havuzu (lazy) -----------------------------------------------

@@ -9,8 +9,7 @@
     "start": "electron .",
     "test": "node --test",
     "dist": "electron-builder --win --publish never",
-    "postinstall": "cd mcp && npm install",
-    "test": "node --test"
+    "smoke:mcp": "node scripts/mcp-smoke.mjs -- node mcp/index.js"
   },
   "dependencies": {
     "mssql": "^11.0.1"

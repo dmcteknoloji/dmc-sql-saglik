@@ -3,30 +3,72 @@ name: build-windows
 on:
   push:
     tags: ["v*"]
+  pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mcp/package-lock.json
 
-      # Electron uygulamasinin bagimliliklari (postinstall mcp/ deps'i de kurar)
+      # Kilitli (lockfile tabanli) kurulum: uygulama bagimliliklari
       - name: Install app deps
-        run: npm install
+        run: npm ci
 
-      # Gomulu MCP motorunun bagimliliklari (extraResources ile paketlenecek)
+      # Kilitli kurulum: gomulu MCP motoru (extraResources ile paketlenir). Yalniz burada, bir kez.
       - name: Install MCP engine deps
-        run: npm install
+        run: npm ci
         working-directory: mcp
+
+      # Birim testleri ve MCP stdio duman testi (node ile)
+      - name: Test
+        run: npm test
 
       # Windows installer (.exe) uret
       - name: Build installer
         run: npm run dist
+
+      # Paketli uygulamanin EXE'si ELECTRON_RUN_AS_NODE=1 ile MCP olarak baslatilir:
+      # initialize, 18 arac, SQL baglantisi yokken tam_teshis davranisi
+      - name: Smoke test packaged MCP (win-unpacked)
+        shell: bash
+        run: |
+          node scripts/mcp-smoke.mjs --beklenen-arac 18 -- \
+            "dist/win-unpacked/DMC SQL Saglik.exe" \
+            "dist/win-unpacked/resources/mcp/index.js"
+
+      # Kurucuyu sessiz kur, kurulu EXE ile ayni testi tekrarla
+      - name: Smoke test installed MCP (NSIS silent install)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist -Filter "*Setup*.exe" | Select-Object -First 1
+          if (-not $setup) { throw "Kurucu bulunamadi" }
+          $hedef = Join-Path $env:RUNNER_TEMP "dmc-kurulu"
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S", "/D=$hedef" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Sessiz kurulum basarisiz, cikis kodu $($p.ExitCode)" }
+          $exe = Join-Path $hedef "DMC SQL Saglik.exe"
+          $mcp = Join-Path $hedef "resources/mcp/index.js"
+          if (-not (Test-Path $exe)) { throw "Kurulu EXE yok: $exe" }
+          if (-not (Test-Path $mcp)) { throw "Kurulu MCP yok: $mcp" }
+          node scripts/mcp-smoke.mjs --beklenen-arac 18 -- $exe $mcp
+          if ($LASTEXITCODE -ne 0) { throw "Kurulu MCP duman testi basarisiz" }
 
       - name: Upload installer
         uses: actions/upload-artifact@v4

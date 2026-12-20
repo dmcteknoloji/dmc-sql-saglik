@@ -7,6 +7,6 @@
   "license": "MIT",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "mssql": "^12.8.4"
+    "mssql": "^12.8.9"
   }
 }

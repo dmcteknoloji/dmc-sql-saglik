@@ -542,7 +542,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-@modelcontextprotocol/sdk@1.32.2
+@modelcontextprotocol/sdk@1.32.3
 Lisans: MIT
 Kaynak: https://github.com/modelcontextprotocol/typescript-sdk.git
 ------------------------------------------------------------------------------
